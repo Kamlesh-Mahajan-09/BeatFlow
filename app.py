@@ -1,8 +1,12 @@
 import os
 import requests
-from flask import Flask, render_template, request, jsonify, Response
+from flask import Flask, render_template, request, Response, jsonify
 
 app = Flask(__name__)
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+}
 
 @app.route("/")
 def index():
@@ -16,46 +20,51 @@ def suggest_songs():
     if not query:
         return jsonify({"error": "Please enter a song name"}), 400
 
-    # 1. Fetch full-length songs from JioSaavn API
-    try:
-        saavn_domain = ".".join(["saavn", "sumit", "co"])
-        saavn_url = f"https://{saavn_domain}/api/search/songs"
-        res = requests.get(saavn_url, params={"query": query, "limit": 8}, timeout=8)
-        if res.status_code == 200:
-            json_data = res.json()
-            songs = json_data.get("data", {}).get("results", [])
-            if songs:
-                results = []
-                for item in songs:
-                    download_urls = item.get("downloadUrl", [])
-                    audio_link = download_urls[-1].get("url", "") if download_urls else ""
+    # 1. Try public JioSaavn API mirrors for full-length songs
+    mirrors = [
+        "https://" + "saavn.dev/api/search/songs",
+        "https://" + "saavn.sumit.co/api/search/songs"
+    ]
 
-                    images = item.get("image", [])
-                    thumb_link = images[-1].get("url", "") if images else ""
+    for api_endpoint in mirrors:
+        try:
+            res = requests.get(api_endpoint, params={"query": query, "limit": 8}, headers=HEADERS, timeout=6)
+            if res.status_code == 200:
+                json_data = res.json()
+                songs = json_data.get("data", {}).get("results", [])
+                if songs:
+                    results = []
+                    for item in songs:
+                        download_urls = item.get("downloadUrl", [])
+                        audio_link = download_urls[-1].get("url", "") if download_urls else ""
 
-                    duration_sec = int(item.get("duration") or 0)
-                    mins = duration_sec // 60
-                    secs = duration_sec % 60
+                        images = item.get("image", [])
+                        thumb_link = images[-1].get("url", "") if images else ""
 
-                    artists = item.get("artists", {}).get("primary", [])
-                    artist_names = ", ".join([a.get("name", "") for a in artists]) or "Unknown Artist"
+                        duration_sec = int(item.get("duration") or 0)
+                        mins = duration_sec // 60
+                        secs = duration_sec % 60
 
-                    if audio_link:
-                        results.append({
-                            "id": item.get("id"),
-                            "title": item.get("name", "Unknown Title"),
-                            "channel": artist_names,
-                            "url": audio_link,
-                            "duration": f"{mins}:{secs:02d}",
-                            "thumbnail": thumb_link
-                        })
+                        artists = item.get("artists", {}).get("primary", [])
+                        artist_names = ", ".join([a.get("name", "") for a in artists]) or "Unknown Artist"
 
-                if results:
-                    return jsonify({"results": results})
-    except Exception as e:
-        print("Primary API fallback:", e)
+                        if audio_link:
+                            results.append({
+                                "id": item.get("id"),
+                                "title": item.get("name", "Unknown Title"),
+                                "channel": artist_names,
+                                "url": audio_link,
+                                "duration": f"{mins}:{secs:02d}",
+                                "thumbnail": thumb_link,
+                                "is_full": True
+                            })
 
-    # 2. Fallback to official iTunes Search API
+                    if results:
+                        return jsonify({"results": results})
+        except Exception as e:
+            print("Mirror skipped:", api_endpoint, e)
+
+    # 2. Fallback to official iTunes Search API (always works on Render)
     try:
         itunes_domain = ".".join(["itunes", "apple", "com"])
         api_url = f"https://{itunes_domain}/search"
@@ -66,7 +75,7 @@ def suggest_songs():
             "country": "IN",
             "limit": 8
         }
-        response = requests.get(api_url, params=params, timeout=10)
+        response = requests.get(api_url, params=params, headers=HEADERS, timeout=10)
         items = response.json().get("results", [])
 
         results = []
@@ -87,34 +96,14 @@ def suggest_songs():
                 "channel": item.get("artistName", "Unknown Artist"),
                 "url": preview_url,
                 "duration": f"{mins}:{secs:02d}",
-                "thumbnail": artwork
+                "thumbnail": artwork,
+                "is_full": False
             })
 
         return jsonify({"results": results})
     except Exception as e:
         print("Search error:", e)
         return jsonify({"error": "Could not fetch songs. Check internet connection."}), 500
-
-@app.route("/play", methods=["POST"])
-def play_song():
-    data = request.get_json()
-    audio_url = data.get("url", "").strip()
-    song_title = data.get("title", "").strip()
-    artist_name = data.get("artist", "").strip()
-    thumbnail = data.get("thumbnail", "").strip()
-
-    if not audio_url:
-        return jsonify({"error": "Audio link not available for this song."}), 400
-
-    display_title = f"{song_title} - {artist_name}" if artist_name else song_title
-    download_link = f"/download?url={requests.utils.quote(audio_url)}&name={requests.utils.quote(song_title)}"
-
-    return jsonify({
-        "title": display_title,
-        "thumbnail": thumbnail,
-        "audio_url": audio_url,
-        "download_url": download_link
-    })
 
 @app.route("/download")
 def download_song():
@@ -125,13 +114,14 @@ def download_song():
         return "Invalid download link", 400
 
     clean_name = "".join(c for c in song_name if c.isalnum() or c in (" ", "-", "_")).strip()
-    filename = f"{clean_name or 'BeatFlow_Song'}.mp3"
+    ext = ".m4a" if ".m4a" in audio_url or ".mp4" in audio_url else ".mp3"
+    filename = f"{clean_name or 'BeatFlow_Song'}{ext}"
 
     try:
-        r = requests.get(audio_url, stream=True, timeout=15)
+        r = requests.get(audio_url, headers=HEADERS, stream=True, timeout=15)
         return Response(
             r.iter_content(chunk_size=8192),
-            content_type="audio/mpeg",
+            content_type=r.headers.get("Content-Type", "audio/mpeg"),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'}
         )
     except Exception:

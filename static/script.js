@@ -6,6 +6,7 @@ var audioPlayer = document.getElementById("audioPlayer");
 var suggestionsList = document.getElementById("suggestions-list");
 var listHeading = document.getElementById("listHeading");
 var downloadBtn = document.getElementById("downloadBtn");
+var modeTag = document.querySelector(".mode-tag");
 
 window.addEventListener("DOMContentLoaded", function() {
     fetchSongs("Arijit Singh", "Latest Release Mp3 Songs");
@@ -95,48 +96,25 @@ function fetchSongs(query, headingText) {
         }
     })
     .catch(function() {
-        statusText.innerText = "Server error. Make sure Flask is running.";
+        statusText.innerText = "Server error. Try again.";
         suggestionsList.innerHTML = "<p class='loading-msg'>Failed to connect to server.</p>";
     });
 }
 
 function playSelectedSong(songItem) {
-    statusText.innerText = "Loading full song...";
+    statusText.innerText = "";
     playerSection.style.display = "block";
     playerSection.scrollIntoView({ behavior: "smooth" });
 
     document.getElementById("songTitle").innerText = songItem.title + " - " + songItem.channel;
     document.getElementById("coverImg").src = songItem.thumbnail;
 
-    fetch("/play", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            url: songItem.url,
-            title: songItem.title,
-            artist: songItem.channel,
-            thumbnail: songItem.thumbnail
-        })
-    })
-    .then(function(response) {
-        return response.json();
-    })
-    .then(function(data) {
-        statusText.innerText = "";
+    if (modeTag) {
+        modeTag.innerText = songItem.is_full ? "Full Length Audio" : "Official Audio Preview";
+    }
 
-        if (data.error) {
-            statusText.innerText = data.error;
-            return;
-        }
+    audioPlayer.src = songItem.url;
+    audioPlayer.play();
 
-        audioPlayer.src = data.audio_url;
-        audioPlayer.play();
-        downloadBtn.href = data.download_url;
-    })
-    .catch(function() {
-        statusText.innerText = "Failed to load full song.";
-    });
+    downloadBtn.href = "/download?url=" + encodeURIComponent(songItem.url) + "&name=" + encodeURIComponent(songItem.title);
 }
-
