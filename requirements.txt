@@ -1,6 +1,3 @@
-yt-dlp
-syncedlyrics
 flask
 gunicorn
 requests
-

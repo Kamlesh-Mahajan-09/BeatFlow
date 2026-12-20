@@ -1,14 +1,8 @@
 import os
-import time
 import requests
-from flask import Flask, render_template, request, jsonify, send_from_directory
-import yt_dlp
+from flask import Flask, render_template, request, jsonify, Response
 
 app = Flask(__name__)
-
-# create static folder if not present
-if not os.path.exists("static"):
-    os.makedirs("static")
 
 @app.route("/")
 def index():
@@ -22,9 +16,49 @@ def suggest_songs():
     if not query:
         return jsonify({"error": "Please enter a song name"}), 400
 
+    # 1. Fetch full-length songs from JioSaavn API
     try:
-        domain = ".".join(["itunes", "apple", "com"])
-        api_url = f"https://{domain}/search"
+        saavn_domain = ".".join(["saavn", "sumit", "co"])
+        saavn_url = f"https://{saavn_domain}/api/search/songs"
+        res = requests.get(saavn_url, params={"query": query, "limit": 8}, timeout=8)
+        if res.status_code == 200:
+            json_data = res.json()
+            songs = json_data.get("data", {}).get("results", [])
+            if songs:
+                results = []
+                for item in songs:
+                    download_urls = item.get("downloadUrl", [])
+                    audio_link = download_urls[-1].get("url", "") if download_urls else ""
+
+                    images = item.get("image", [])
+                    thumb_link = images[-1].get("url", "") if images else ""
+
+                    duration_sec = int(item.get("duration") or 0)
+                    mins = duration_sec // 60
+                    secs = duration_sec % 60
+
+                    artists = item.get("artists", {}).get("primary", [])
+                    artist_names = ", ".join([a.get("name", "") for a in artists]) or "Unknown Artist"
+
+                    if audio_link:
+                        results.append({
+                            "id": item.get("id"),
+                            "title": item.get("name", "Unknown Title"),
+                            "channel": artist_names,
+                            "url": audio_link,
+                            "duration": f"{mins}:{secs:02d}",
+                            "thumbnail": thumb_link
+                        })
+
+                if results:
+                    return jsonify({"results": results})
+    except Exception as e:
+        print("Primary API fallback:", e)
+
+    # 2. Fallback to official iTunes Search API
+    try:
+        itunes_domain = ".".join(["itunes", "apple", "com"])
+        api_url = f"https://{itunes_domain}/search"
         params = {
             "term": query,
             "media": "music",
@@ -37,6 +71,10 @@ def suggest_songs():
 
         results = []
         for item in items:
+            preview_url = item.get("previewUrl", "")
+            if not preview_url:
+                continue
+
             artwork = item.get("artworkUrl100", "").replace("100x100bb", "300x300bb")
             duration_ms = item.get("trackTimeMillis", 0)
             total_secs = int(duration_ms // 1000)
@@ -47,6 +85,7 @@ def suggest_songs():
                 "id": item.get("trackId"),
                 "title": item.get("trackName", "Unknown Title"),
                 "channel": item.get("artistName", "Unknown Artist"),
+                "url": preview_url,
                 "duration": f"{mins}:{secs:02d}",
                 "thumbnail": artwork
             })
@@ -59,62 +98,45 @@ def suggest_songs():
 @app.route("/play", methods=["POST"])
 def play_song():
     data = request.get_json()
+    audio_url = data.get("url", "").strip()
     song_title = data.get("title", "").strip()
     artist_name = data.get("artist", "").strip()
     thumbnail = data.get("thumbnail", "").strip()
 
-    if not song_title:
-        return jsonify({"error": "Invalid song selection"}), 400
+    if not audio_url:
+        return jsonify({"error": "Audio link not available for this song."}), 400
 
-    # remove old audio files to save disk space
-    for file in os.listdir("static"):
-        if file.startswith("song_"):
-            try:
-                os.remove(os.path.join("static", file))
-            except Exception:
-                pass
+    display_title = f"{song_title} - {artist_name}" if artist_name else song_title
+    download_link = f"/download?url={requests.utils.quote(audio_url)}&name={requests.utils.quote(song_title)}"
 
-    first_artist = artist_name.split(",")[0].split("&")[0].strip()
-    search_query = f"{song_title} {first_artist} audio".strip()
-    unique_id = int(time.time())
+    return jsonify({
+        "title": display_title,
+        "thumbnail": thumbnail,
+        "audio_url": audio_url,
+        "download_url": download_link
+    })
 
-    ydl_opts = {
-        "format": "bestaudio[ext=m4a]/bestaudio/best",
-        "outtmpl": f"static/song_{unique_id}.%(ext)s",
-        "default_search": "ytsearch1",
-        "quiet": True,
-        "no_warnings": True,
-    }
+@app.route("/download")
+def download_song():
+    audio_url = request.args.get("url", "").strip()
+    song_name = request.args.get("name", "BeatFlow_Song").strip()
+
+    if not audio_url:
+        return "Invalid download link", 400
+
+    clean_name = "".join(c for c in song_name if c.isalnum() or c in (" ", "-", "_")).strip()
+    filename = f"{clean_name or 'BeatFlow_Song'}.mp3"
 
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(search_query, download=True)
-            video_info = info["entries"][0]
-            full_path = ydl.prepare_filename(video_info)
-            filename = os.path.basename(full_path)
+        r = requests.get(audio_url, stream=True, timeout=15)
+        return Response(
+            r.iter_content(chunk_size=8192),
+            content_type="audio/mpeg",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+    except Exception:
+        return "Download failed. Try again.", 500
 
-        display_title = f"{song_title} - {artist_name}" if artist_name else song_title
-
-        return jsonify({
-            "title": display_title,
-            "thumbnail": thumbnail,
-            "audio_url": f"/static/{filename}",
-            "download_url": f"/download/{filename}?name={song_title}"
-        })
-    except Exception as e:
-        print("Full audio fetch error:", e)
-        return jsonify({"error": "Could not load full audio. Check yt-dlp installation."}), 500
-
-@app.route("/download/<filename>")
-def download_file(filename):
-    song_name = request.args.get("name", "BeatFlow_Song")
-    ext = os.path.splitext(filename)[1]
-    clean_name = "".join(c for c in song_name if c.isalnum() or c in (" ", "-", "_")).strip()
-    download_name = f"{clean_name or 'BeatFlow_Song'}{ext}"
-    return send_from_directory("static", filename, as_attachment=True, download_name=download_name)
-
-if __name__ == "__main__":
-    app.run(debug=True)
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)

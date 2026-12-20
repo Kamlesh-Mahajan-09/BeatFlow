@@ -114,6 +114,7 @@ function playSelectedSong(songItem) {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({
+            url: songItem.url,
             title: songItem.title,
             artist: songItem.channel,
             thumbnail: songItem.thumbnail
@@ -138,3 +139,4 @@ function playSelectedSong(songItem) {
         statusText.innerText = "Failed to load full song.";
     });
 }
+
