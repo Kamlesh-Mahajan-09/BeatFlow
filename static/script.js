@@ -102,7 +102,7 @@ function fetchSongs(query, headingText) {
 }
 
 function playSelectedSong(songItem) {
-    statusText.innerText = "";
+    statusText.innerText = "Loading track...";
     playerSection.style.display = "block";
     playerSection.scrollIntoView({ behavior: "smooth" });
 
@@ -113,8 +113,19 @@ function playSelectedSong(songItem) {
         modeTag.innerText = songItem.is_full ? "Full Length Audio" : "Official Audio Preview";
     }
 
+    // Stop and clear the previous song completely before loading the new one
+    audioPlayer.pause();
+    audioPlayer.removeAttribute("src");
+    audioPlayer.load();
+
+    // Set the new song URL and start playback
     audioPlayer.src = songItem.url;
-    audioPlayer.play();
+    audioPlayer.load();
+    audioPlayer.play().then(function() {
+        statusText.innerText = "";
+    }).catch(function() {
+        statusText.innerText = "Click the play button on the audio bar to start.";
+    });
 
     downloadBtn.href = "/download?url=" + encodeURIComponent(songItem.url) + "&name=" + encodeURIComponent(songItem.title);
 }
