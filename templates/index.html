@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BeatFlow - Music Streaming and Download</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+</head>
+<body>
+
+    <header class="top-header">
+        <a href="/" class="logo-link">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="BeatFlow Logo" class="brand-logo-img">
+        </a>
+    </header>
+
+    <nav class="category-bar">
+        <a href="#" class="cat-link" data-query="Latest Bollywood Songs 2026">Bollywood Songs</a>
+        <a href="#" class="cat-link" data-query="Hindi Pop Hits">Hindi Pop Songs</a>
+        <a href="#" class="cat-link" data-query="Latest Punjabi Songs">Punjabi Mp3 Songs</a>
+        <a href="#" class="cat-link" data-query="Arijit Singh Hits">Arijit Singh Hits</a>
+        <a href="#" class="cat-link" data-query="English Pop Songs">English Songs</a>
+        <a href="#" class="cat-link" data-query="90s Bollywood Evergreen">90s Evergreen</a>
+    </nav>
+
+    <div class="search-section">
+        <div class="search-form">
+            <input type="text" id="songInput" placeholder="Search here...">
+            <button id="searchBtn">Search</button>
+        </div>
+        <p id="status"></p>
+    </div>
+
+    <div class="page-container">
+
+        <div class="now-playing-panel" id="playerSection" style="display: none;">
+            <div class="section-bar">Now Playing</div>
+            <div class="player-content">
+                <div class="player-center">
+                    <img id="coverImg" src="" alt="Song Thumbnail">
+                    <h3 id="songTitle">Song Title</h3>
+                    <p class="mode-tag">Full Length Audio</p>
+                    <audio id="audioPlayer" controls></audio>
+                    <a id="downloadBtn" href="#" class="download-btn">Download Song</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="catalog-section">
+            <div class="section-bar" id="listHeading">Latest Release Mp3 Songs</div>
+            <div class="songs-grid" id="suggestions-list">
+                <p class="loading-msg">Loading songs...</p>
+            </div>
+        </div>
+
+    </div>
+
+    <footer>
+        <p>&copy; 2026 BeatFlow. All Rights Reserved. Developed by Kamlesh Mahajan.</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}?v=4"></script>
+</body>
+</html>
