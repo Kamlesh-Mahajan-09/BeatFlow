@@ -3,9 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BeatFlow - Music Streaming and Download</title>
+    <title>BeatFlow - Song Lyrics &amp; Official Music Videos</title>
+    <meta name="description" content="Discover song lyrics, artist credits, album details, and official music videos on BeatFlow.">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
+
+    <!-- GOOGLE ADSENSE VERIFICATION: Paste your AdSense <script async src="..."> code snippet right below this line -->
 </head>
 <body>
 
@@ -16,17 +19,17 @@
     </header>
 
     <nav class="category-bar">
-        <a href="#" class="cat-link" data-query="Latest Bollywood Songs 2026">Bollywood Songs</a>
+        <a href="#" class="cat-link" data-query="Latest Bollywood Songs 2026">Bollywood Song Lyrics</a>
         <a href="#" class="cat-link" data-query="Hindi Pop Hits">Hindi Pop Songs</a>
-        <a href="#" class="cat-link" data-query="Latest Punjabi Songs">Punjabi Mp3 Songs</a>
-        <a href="#" class="cat-link" data-query="Arijit Singh Hits">Arijit Singh Hits</a>
-        <a href="#" class="cat-link" data-query="English Pop Songs">English Songs</a>
-        <a href="#" class="cat-link" data-query="90s Bollywood Evergreen">90s Evergreen</a>
+        <a href="#" class="cat-link" data-query="Marathi Hit Songs">Marathi Song Lyrics</a>
+        <a href="#" class="cat-link" data-query="Arijit Singh Hits">Arijit Singh Lyrics</a>
+        <a href="#" class="cat-link" data-query="English Pop Songs">English Song Lyrics</a>
+        <a href="#" class="cat-link" data-query="90s Bollywood Evergreen">90s Evergreen Lyrics</a>
     </nav>
 
     <div class="search-section">
         <div class="search-form">
-            <input type="text" id="songInput" placeholder="Search here...">
+            <input type="text" id="songInput" placeholder="Search song title or artist name...">
             <button id="searchBtn">Search</button>
         </div>
         <p id="status"></p>
@@ -34,21 +37,63 @@
 
     <div class="page-container">
 
-        <div class="now-playing-panel" id="playerSection" style="display: none;">
-            <div class="section-bar">Now Playing</div>
-            <div class="player-content">
-                <div class="player-center">
-                    <img id="coverImg" src="" alt="Song Thumbnail">
-                    <h3 id="songTitle">Song Title</h3>
-                    <p class="mode-tag">Full Length Audio</p>
-                    <audio id="audioPlayer" controls></audio>
-                    <a id="downloadBtn" href="#" class="download-btn">Download Song</a>
+        <!-- Song Display Section (Official Video + Song Info + Lyrics) -->
+        <div class="song-article-panel" id="songSection" style="display: none;">
+            <div class="section-bar" id="articleHeading">Song Lyrics &amp; Official Video</div>
+            
+            <div class="article-body">
+                <h1 class="song-main-title" id="songTitle">Song Title</h1>
+                <p class="song-intro" id="songDescription"></p>
+
+                <!-- Responsive Official YouTube Video Embed -->
+                <div class="video-wrapper" id="videoContainer">
+                    <iframe id="youtubePlayer" src="" title="Official Music Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>
+
+                <!-- Song Information Table -->
+                <div class="info-card">
+                    <h3>Song Information</h3>
+                    <table class="info-table">
+                        <tr>
+                            <th>Song Title</th>
+                            <td id="infoTitle">-</td>
+                        </tr>
+                        <tr>
+                            <th>Singer(s)</th>
+                            <td id="infoSinger">-</td>
+                        </tr>
+                        <tr>
+                            <th>Lyricist</th>
+                            <td id="infoLyricist">-</td>
+                        </tr>
+                        <tr>
+                            <th>Music Composer</th>
+                            <td id="infoComposer">-</td>
+                        </tr>
+                        <tr>
+                            <th>Movie / Album</th>
+                            <td id="infoAlbum">-</td>
+                        </tr>
+                        <tr>
+                            <th>Release Year</th>
+                            <td id="infoYear">-</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- Readable Song Lyrics Box -->
+                <div class="lyrics-card">
+                    <h3 id="lyricsHeading">Song Lyrics</h3>
+                    <div class="lyrics-text-box" id="lyricsContent">
+                        Loading lyrics...
+                    </div>
                 </div>
             </div>
         </div>
 
+        <!-- 2-Column Song Catalog Grid -->
         <div class="catalog-section">
-            <div class="section-bar" id="listHeading">Latest Release Mp3 Songs</div>
+            <div class="section-bar" id="listHeading">Featured Song Lyrics</div>
             <div class="songs-grid" id="suggestions-list">
                 <p class="loading-msg">Loading songs...</p>
             </div>
@@ -57,9 +102,16 @@
     </div>
 
     <footer>
+        <div class="footer-links">
+            <a href="/">Home</a>
+            <a href="/about">About Us</a>
+            <a href="/contact">Contact Us</a>
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/disclaimer">Disclaimer &amp; DMCA</a>
+        </div>
         <p>&copy; 2026 BeatFlow. All Rights Reserved. Developed by Kamlesh Mahajan.</p>
     </footer>
 
-    <script src="{{ url_for('static', filename='script.js') }}?v=6"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=7"></script>
 </body>
 </html>

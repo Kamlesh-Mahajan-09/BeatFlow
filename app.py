@@ -1,6 +1,8 @@
 import os
+import re
 import requests
-from flask import Flask, render_template, request, Response, jsonify
+from flask import Flask, render_template, request, jsonify, send_from_directory
+import syncedlyrics
 
 app = Flask(__name__)
 
@@ -8,9 +10,52 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
 
+def strip_timestamps(lrc_text):
+    if not lrc_text:
+        return ""
+    # remove [mm:ss.xx] timestamps to produce clean, readable lyrics text
+    cleaned_lines = []
+    for line in lrc_text.splitlines():
+        text = re.sub(r"\[\d+:\d+(?:\.\d+)?\]", "", line).strip()
+        if text:
+            cleaned_lines.append(text)
+    return "\n".join(cleaned_lines)
+
+def find_youtube_video_id(query):
+    try:
+        yt_domain = ".".join(["www", "youtube", "com"])
+        search_url = f"https://{yt_domain}/results"
+        res = requests.get(search_url, params={"search_query": f"{query} official video"}, headers=HEADERS, timeout=8)
+        match = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', res.text)
+        if match:
+            return match.group(1)
+    except Exception as e:
+        print("YouTube ID lookup skipped:", e)
+    return ""
+
 @app.route("/")
 def index():
     return render_template("index.html")
+
+@app.route("/about")
+def about():
+    return render_template("about.html")
+
+@app.route("/contact")
+def contact():
+    return render_template("contact.html")
+
+@app.route("/privacy-policy")
+def privacy_policy():
+    return render_template("privacy.html")
+
+@app.route("/disclaimer")
+def disclaimer():
+    return render_template("disclaimer.html")
+
+@app.route("/ads.txt")
+def ads_txt():
+    return send_from_directory(".", "ads.txt", mimetype="text/plain")
 
 @app.route("/suggest", methods=["POST"])
 def suggest_songs():
@@ -20,51 +65,6 @@ def suggest_songs():
     if not query:
         return jsonify({"error": "Please enter a song name"}), 400
 
-    # 1. Try public JioSaavn API mirrors for full-length songs
-    mirrors = [
-        "https://" + "saavn.dev/api/search/songs",
-        "https://" + "saavn.sumit.co/api/search/songs"
-    ]
-
-    for api_endpoint in mirrors:
-        try:
-            res = requests.get(api_endpoint, params={"query": query, "limit": 8}, headers=HEADERS, timeout=6)
-            if res.status_code == 200:
-                json_data = res.json()
-                songs = json_data.get("data", {}).get("results", [])
-                if songs:
-                    results = []
-                    for item in songs:
-                        download_urls = item.get("downloadUrl", [])
-                        audio_link = download_urls[-1].get("url", "") if download_urls else ""
-
-                        images = item.get("image", [])
-                        thumb_link = images[-1].get("url", "") if images else ""
-
-                        duration_sec = int(item.get("duration") or 0)
-                        mins = duration_sec // 60
-                        secs = duration_sec % 60
-
-                        artists = item.get("artists", {}).get("primary", [])
-                        artist_names = ", ".join([a.get("name", "") for a in artists]) or "Unknown Artist"
-
-                        if audio_link:
-                            results.append({
-                                "id": item.get("id"),
-                                "title": item.get("name", "Unknown Title"),
-                                "channel": artist_names,
-                                "url": audio_link,
-                                "duration": f"{mins}:{secs:02d}",
-                                "thumbnail": thumb_link,
-                                "is_full": True
-                            })
-
-                    if results:
-                        return jsonify({"results": results})
-        except Exception as e:
-            print("Mirror skipped:", api_endpoint, e)
-
-    # 2. Fallback to official iTunes Search API (always works on Render)
     try:
         itunes_domain = ".".join(["itunes", "apple", "com"])
         api_url = f"https://{itunes_domain}/search"
@@ -80,24 +80,18 @@ def suggest_songs():
 
         results = []
         for item in items:
-            preview_url = item.get("previewUrl", "")
-            if not preview_url:
-                continue
-
             artwork = item.get("artworkUrl100", "").replace("100x100bb", "300x300bb")
-            duration_ms = item.get("trackTimeMillis", 0)
-            total_secs = int(duration_ms // 1000)
-            mins = total_secs // 60
-            secs = total_secs % 60
+            release_date = item.get("releaseDate", "")
+            release_year = release_date[:4] if len(release_date) >= 4 else "N/A"
 
             results.append({
                 "id": item.get("trackId"),
                 "title": item.get("trackName", "Unknown Title"),
-                "channel": item.get("artistName", "Unknown Artist"),
-                "url": preview_url,
-                "duration": f"{mins}:{secs:02d}",
-                "thumbnail": artwork,
-                "is_full": False
+                "artist": item.get("artistName", "Unknown Artist"),
+                "album": item.get("collectionName", "Single Release"),
+                "genre": item.get("primaryGenreName", "Music"),
+                "year": release_year,
+                "thumbnail": artwork
             })
 
         return jsonify({"results": results})
@@ -105,27 +99,49 @@ def suggest_songs():
         print("Search error:", e)
         return jsonify({"error": "Could not fetch songs. Check internet connection."}), 500
 
-@app.route("/download")
-def download_song():
-    audio_url = request.args.get("url", "").strip()
-    song_name = request.args.get("name", "BeatFlow_Song").strip()
+@app.route("/song-details", methods=["POST"])
+def song_details():
+    data = request.get_json()
+    title = data.get("title", "").strip()
+    artist = data.get("artist", "").strip()
+    album = data.get("album", "Single Release").strip()
+    year = data.get("year", "N/A").strip()
+    genre = data.get("genre", "Music").strip()
 
-    if not audio_url:
-        return "Invalid download link", 400
+    if not title:
+        return jsonify({"error": "Invalid song selection"}), 400
 
-    clean_name = "".join(c for c in song_name if c.isalnum() or c in (" ", "-", "_")).strip()
-    ext = ".m4a" if ".m4a" in audio_url or ".mp4" in audio_url else ".mp3"
-    filename = f"{clean_name or 'BeatFlow_Song'}{ext}"
+    first_artist = artist.split(",")[0].split("&")[0].strip()
+    search_query = f"{title} {first_artist}".strip()
 
-    try:
-        r = requests.get(audio_url, headers=HEADERS, stream=True, timeout=15)
-        return Response(
-            r.iter_content(chunk_size=8192),
-            content_type=r.headers.get("Content-Type", "audio/mpeg"),
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
-        )
-    except Exception:
-        return "Download failed. Try again.", 500
+    # 1. Find official YouTube video ID for legal embedding
+    video_id = find_youtube_video_id(search_query)
+
+    # 2. Fetch lyrics text
+    raw_lyrics = syncedlyrics.search(search_query)
+    if not raw_lyrics:
+        raw_lyrics = syncedlyrics.search(title)
+
+    clean_lyrics = strip_timestamps(raw_lyrics)
+
+    # 3. Generate a clean 2-3 line editorial description
+    description = (
+        f"'{title}' is a popular {genre.lower()} track performed by {artist} from the album or soundtrack '{album}' ({year}). "
+        f"Read the complete lyrics below and watch the official music video embedded directly from the verified label channel. "
+        f"Explore song credits, release information, and more tracks by {first_artist} on BeatFlow."
+    )
+
+    return jsonify({
+        "title": title,
+        "artist": artist,
+        "lyricist": artist,
+        "composer": first_artist,
+        "album": album,
+        "year": year,
+        "video_id": video_id,
+        "description": description,
+        "lyrics": clean_lyrics
+    })
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

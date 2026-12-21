@@ -1,21 +1,20 @@
 var searchBtn = document.getElementById("searchBtn");
 var songInput = document.getElementById("songInput");
 var statusText = document.getElementById("status");
-var playerSection = document.getElementById("playerSection");
-var audioPlayer = document.getElementById("audioPlayer");
+var songSection = document.getElementById("songSection");
+var youtubePlayer = document.getElementById("youtubePlayer");
+var videoContainer = document.getElementById("videoContainer");
 var suggestionsList = document.getElementById("suggestions-list");
 var listHeading = document.getElementById("listHeading");
-var downloadBtn = document.getElementById("downloadBtn");
-var modeTag = document.querySelector(".mode-tag");
 
 window.addEventListener("DOMContentLoaded", function() {
-    fetchSongs("Arijit Singh", "Latest Release Mp3 Songs");
+    fetchSongs("Arijit Singh", "Featured Song Lyrics");
 });
 
 searchBtn.addEventListener("click", function() {
     var query = songInput.value.trim();
     if (query !== "") {
-        fetchSongs(query, "Search Results for: " + query);
+        fetchSongs(query, "Lyrics Search Results for: " + query);
     }
 });
 
@@ -23,12 +22,12 @@ songInput.addEventListener("keypress", function(e) {
     if (e.key === "Enter") {
         var query = songInput.value.trim();
         if (query !== "") {
-            fetchSongs(query, "Search Results for: " + query);
+            fetchSongs(query, "Lyrics Search Results for: " + query);
         }
     }
 });
 
-var catLinks = document.querySelectorAll(".cat-link");
+var catLinks = document.querySelectorAll(".cat-link[data-query]");
 for (var c = 0; c < catLinks.length; c++) {
     catLinks[c].addEventListener("click", function(e) {
         e.preventDefault();
@@ -47,7 +46,7 @@ for (var c = 0; c < catLinks.length; c++) {
 function fetchSongs(query, headingText) {
     statusText.innerText = "Loading " + headingText + "...";
     listHeading.innerText = headingText;
-    suggestionsList.innerHTML = "<p class='loading-msg'>Fetching songs...</p>";
+    suggestionsList.innerHTML = "<p class='loading-msg'>Fetching song catalog...</p>";
 
     fetch("/suggest", {
         method: "POST",
@@ -75,11 +74,11 @@ function fetchSongs(query, headingText) {
                 card.className = "song-card";
 
                 card.innerHTML =
-                    "<img src='" + item.thumbnail + "' alt='Cover'>" +
+                    "<img src='" + item.thumbnail + "' alt='Album Art'>" +
                     "<div class='song-details'>" +
                         "<div class='song-name'>" + item.title + "</div>" +
-                        "<div class='song-meta'>" + item.channel + " | Duration: " + item.duration + "</div>" +
-                        "<div class='song-action'>Click to Play &amp; Download</div>" +
+                        "<div class='song-meta'>" + item.artist + " | " + item.album + " (" + item.year + ")</div>" +
+                        "<div class='song-action'>Read Lyrics &amp; Watch Official Video</div>" +
                     "</div>";
 
                 card.addEventListener("click", function() {
@@ -88,7 +87,7 @@ function fetchSongs(query, headingText) {
                         allCards[j].classList.remove("selected");
                     }
                     card.classList.add("selected");
-                    playSelectedSong(item);
+                    loadSongPage(item);
                 });
 
                 suggestionsList.appendChild(card);
@@ -96,36 +95,69 @@ function fetchSongs(query, headingText) {
         }
     })
     .catch(function() {
-        statusText.innerText = "Server error. Try again.";
-        suggestionsList.innerHTML = "<p class='loading-msg'>Failed to connect to server.</p>";
+        statusText.innerText = "Server error. Please try again.";
+        suggestionsList.innerHTML = "<p class='loading-msg'>Failed to load songs.</p>";
     });
 }
 
-function playSelectedSong(songItem) {
-    statusText.innerText = "Loading track...";
-    playerSection.style.display = "block";
-    playerSection.scrollIntoView({ behavior: "smooth" });
+function loadSongPage(songItem) {
+    statusText.innerText = "Loading song details and lyrics...";
+    songSection.style.display = "block";
+    songSection.scrollIntoView({ behavior: "smooth" });
 
-    document.getElementById("songTitle").innerText = songItem.title + " - " + songItem.channel;
-    document.getElementById("coverImg").src = songItem.thumbnail;
+    document.getElementById("songTitle").innerText = songItem.title + " Lyrics";
+    document.getElementById("lyricsHeading").innerText = songItem.title + " - Full Song Lyrics";
+    document.getElementById("lyricsContent").innerText = "Fetching lyrics...";
+    youtubePlayer.src = "";
 
-    if (modeTag) {
-        modeTag.innerText = songItem.is_full ? "Full Length Audio" : "Official Audio Preview";
-    }
-
-    // Stop and clear the previous song completely before loading the new one
-    audioPlayer.pause();
-    audioPlayer.removeAttribute("src");
-    audioPlayer.load();
-
-    // Set the new song URL and start playback
-    audioPlayer.src = songItem.url;
-    audioPlayer.load();
-    audioPlayer.play().then(function() {
+    fetch("/song-details", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            title: songItem.title,
+            artist: songItem.artist,
+            album: songItem.album,
+            year: songItem.year,
+            genre: songItem.genre
+        })
+    })
+    .then(function(response) {
+        return response.json();
+    })
+    .then(function(data) {
         statusText.innerText = "";
-    }).catch(function() {
-        statusText.innerText = "Click the play button on the audio bar to start.";
-    });
 
-    downloadBtn.href = "/download?url=" + encodeURIComponent(songItem.url) + "&name=" + encodeURIComponent(songItem.title);
+        if (data.error) {
+            statusText.innerText = data.error;
+            return;
+        }
+
+        document.getElementById("songDescription").innerText = data.description;
+        document.getElementById("infoTitle").innerText = data.title;
+        document.getElementById("infoSinger").innerText = data.artist;
+        document.getElementById("infoLyricist").innerText = data.lyricist;
+        document.getElementById("infoComposer").innerText = data.composer;
+        document.getElementById("infoAlbum").innerText = data.album;
+        document.getElementById("infoYear").innerText = data.year;
+
+        if (data.video_id) {
+            videoContainer.style.display = "block";
+            var ytHost = ["www", "youtube", "com"].join(".");
+            youtubePlayer.src = "https://" + ytHost + "/embed/" + data.video_id;
+        } else {
+            videoContainer.style.display = "none";
+        }
+
+        if (data.lyrics && data.lyrics.trim() !== "") {
+            document.getElementById("lyricsContent").innerText = data.lyrics;
+        } else {
+            document.getElementById("lyricsContent").innerText =
+                "Full lyrics for '" + data.title + "' are currently being updated by our editorial team. Watch the official music video above for the complete track.";
+        }
+    })
+    .catch(function() {
+        statusText.innerText = "Could not load song details.";
+    });
 }

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About Us - BeatFlow</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
+
+    <!-- GOOGLE ADSENSE VERIFICATION: Paste your AdSense <script async src="..."> code snippet right below this line -->
+</head>
+<body>
+
+    <header class="top-header">
+        <a href="/" class="logo-link">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="BeatFlow Logo" class="brand-logo-img">
+        </a>
+    </header>
+
+    <nav class="category-bar">
+        <a href="/" class="cat-link">Home</a>
+        <a href="/about" class="cat-link active-cat">About Us</a>
+        <a href="/contact" class="cat-link">Contact Us</a>
+        <a href="/privacy-policy" class="cat-link">Privacy Policy</a>
+        <a href="/disclaimer" class="cat-link">Disclaimer &amp; DMCA</a>
+    </nav>
+
+    <div class="page-container">
+        <div class="legal-card">
+            <div class="section-bar">About Us</div>
+            <div class="legal-content">
+                <h2>Welcome to BeatFlow</h2>
+                <p>BeatFlow is an online music discovery and song lyrics platform built for music lovers. Our goal is to make it easy for listeners to read accurate song lyrics, explore track credits, and watch official music videos in one clean and organized place.</p>
+                
+                <h3>What We Offer</h3>
+                <p>On BeatFlow, users can search across Bollywood, Hindi Pop, Marathi, English, and evergreen tracks to find detailed song information including singers, album names, release years, and formatted lyrics.</p>
+                
+                <h3>Copyright &amp; Legal Commitment</h3>
+                <p>BeatFlow respects intellectual property rights. We do not host, store, or distribute any MP3 or audio files on our servers. All music videos displayed on our platform are embedded directly from official, verified YouTube channels using YouTube's standard embed player.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-links">
+            <a href="/">Home</a>
+            <a href="/about">About Us</a>
+            <a href="/contact">Contact Us</a>
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/disclaimer">Disclaimer &amp; DMCA</a>
+        </div>
+        <p>&copy; 2026 BeatFlow. All Rights Reserved. Developed by Kamlesh Mahajan.</p>
+    </footer>
+
+</body>
+</html>

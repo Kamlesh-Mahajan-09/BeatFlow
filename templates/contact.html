@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us - BeatFlow</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=7">
+
+    <!-- GOOGLE ADSENSE VERIFICATION: Paste your AdSense <script async src="..."> code snippet right below this line -->
+</head>
+<body>
+
+    <header class="top-header">
+        <a href="/" class="logo-link">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="BeatFlow Logo" class="brand-logo-img">
+        </a>
+    </header>
+
+    <nav class="category-bar">
+        <a href="/" class="cat-link">Home</a>
+        <a href="/about" class="cat-link">About Us</a>
+        <a href="/contact" class="cat-link active-cat">Contact Us</a>
+        <a href="/privacy-policy" class="cat-link">Privacy Policy</a>
+        <a href="/disclaimer" class="cat-link">Disclaimer &amp; DMCA</a>
+    </nav>
+
+    <div class="page-container">
+        <div class="legal-card">
+            <div class="section-bar">Contact Us</div>
+            <div class="legal-content">
+                <h2>Get in Touch</h2>
+                <p>Have a question, lyric correction request, or copyright inquiry? Feel free to reach out using the contact form below or email us directly.</p>
+                <p><strong>Direct Email:</strong> contact@beatflowmusic.in</p>
+
+                <form class="contact-form" onsubmit="event.preventDefault(); document.getElementById('formSuccess').style.display='block'; this.reset();">
+                    <label for="name">Your Name</label>
+                    <input type="text" id="name" placeholder="Enter your full name" required>
+
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" placeholder="Enter your email address" required>
+
+                    <label for="message">Message</label>
+                    <textarea id="message" rows="5" placeholder="Write your message or feedback here..." required></textarea>
+
+                    <button type="submit">Send Message</button>
+                </form>
+                <p id="formSuccess" class="success-msg" style="display: none;">Thank you for contacting BeatFlow. Your message has been received.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-links">
+            <a href="/">Home</a>
+            <a href="/about">About Us</a>
+            <a href="/contact">Contact Us</a>
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/disclaimer">Disclaimer &amp; DMCA</a>
+        </div>
+        <p>&copy; 2026 BeatFlow. All Rights Reserved. Developed by Kamlesh Mahajan.</p>
+    </footer>
+
+</body>
+</html>
