@@ -146,3 +146,25 @@ def song_details():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
+@app.route("/robots.txt")
+def robots_txt():
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        f"Sitemap: {request.url_root}sitemap.xml"
+    ]
+    return "\n".join(lines), 200, {"Content-Type": "text/plain"}
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    base = request.url_root.rstrip("/")
+    pages = ["/", "/about", "/contact", "/privacy-policy", "/disclaimer"]
+    xml_items = [
+        f"<url><loc>{base}{page}</loc><changefreq>weekly</changefreq></url>"
+        for page in pages
+    ]
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://sitemaps.org">\n'
+    xml += "\n".join(xml_items)
+    xml += "\n</urlset>"
+    return xml, 200, {"Content-Type": "application/xml"}
