@@ -21,7 +21,7 @@ def strip_timestamps(lrc_text):
             cleaned_lines.append(text)
     return "\n".join(cleaned_lines)
 
-ddef is_embeddable_youtube(video_id):
+def is_embeddable_youtube(video_id):
     try:
         yt_domain = ".".join(["www", "youtube", "com"])
         oembed_url = f"https://{yt_domain}/oembed"
