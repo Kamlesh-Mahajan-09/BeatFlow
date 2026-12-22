@@ -21,17 +21,38 @@ def strip_timestamps(lrc_text):
             cleaned_lines.append(text)
     return "\n".join(cleaned_lines)
 
-def find_youtube_video_id(query):
+ddef is_embeddable_youtube(video_id):
     try:
         yt_domain = ".".join(["www", "youtube", "com"])
+        oembed_url = f"https://{yt_domain}/oembed"
+        params = {
+            "url": f"https://{yt_domain}/watch?v={video_id}",
+            "format": "json"
+        }
+        res = requests.get(oembed_url, params=params, headers=HEADERS, timeout=5)
+        return res.status_code == 200
+    except Exception:
+        return False
+
+def find_youtube_video_id(query):
+    try:
+        clean_query = re.sub(r"\(.*?\)|\[.*?\]", "", query).strip()
+        yt_domain = ".".join(["www", "youtube", "com"])
         search_url = f"https://{yt_domain}/results"
-        res = requests.get(search_url, params={"search_query": f"{query} official video"}, headers=HEADERS, timeout=8)
-        match = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', res.text)
-        if match:
-            return match.group(1)
+        res = requests.get(
+            search_url,
+            params={"search_query": f"{clean_query} song"},
+            headers=HEADERS,
+            timeout=8
+        )
+        video_ids = list(dict.fromkeys(re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', res.text)))
+        for vid in video_ids[:10]:
+            if is_embeddable_youtube(vid):
+                return vid
     except Exception as e:
         print("YouTube ID lookup skipped:", e)
     return ""
+
 
 @app.route("/")
 def index():
